@@ -16,7 +16,10 @@ export const MUSIC_ENTRY = { normal: 15, horde: 18 };
 const LOOP_FADE = 2;
 const GESTURES = ["pointerdown", "keydown", "touchend", "mousedown"];
 
-export function createMusic({ ctx, out, running, game }) {
+// lazy: fetch nothing until the first tap or key, then the everyday score before the horde
+// one (the light mode: its first load should carry the street and the dead, not 6 MB of music
+// that cannot play before a gesture anyway)
+export function createMusic({ ctx, out, running, game, lazy = false }) {
   const mix = ctx.createGain();
   mix.gain.value = 0;
   mix.connect(out);
@@ -93,28 +96,50 @@ export function createMusic({ ctx, out, running, game }) {
 
   // The bytes come through fetch so the single-file build can serve them, and one
   // blob feeds both players of a cue.
+  const gesture = lazy
+    ? new Promise((go) => {
+        const once = () => {
+          for (const ev of ["pointerdown", "keydown"])
+            removeEventListener(ev, once, true);
+          go();
+        };
+        for (const ev of ["pointerdown", "keydown"])
+          addEventListener(ev, once, true);
+      })
+    : null;
+  let queue = Promise.resolve();
   const ready = Promise.all(
     Object.values(tracks).map(async (track) => {
-      try {
-        const response = await fetch(track.url);
-        if (!response.ok) throw new Error(`Music HTTP ${response.status}`);
-        const src = URL.createObjectURL(await response.blob());
-        for (const p of track.players) {
-          p.el.addEventListener("loadedmetadata", () => {
-            const d = duration(track);
-            if (d && track.entry > d / 2) {
-              track.entry = d / 2;
-              if (!track.playing) track.offset = track.entry;
-            }
-          });
-          p.el.src = src;
-        }
-        if (track.loadState === "loading") track.loadState = "ready";
-      } catch (cause) {
-        fail(track, cause);
+      if (gesture) {
+        await gesture;
+        // (one at a time: the everyday score first)
+        const mine = queue.then(() => fetchTrack(track));
+        queue = mine.catch(() => {});
+        return mine;
       }
+      return fetchTrack(track);
     }),
   );
+  async function fetchTrack(track) {
+    try {
+      const response = await fetch(track.url);
+      if (!response.ok) throw new Error(`Music HTTP ${response.status}`);
+      const src = URL.createObjectURL(await response.blob());
+      for (const p of track.players) {
+        p.el.addEventListener("loadedmetadata", () => {
+          const d = duration(track);
+          if (d && track.entry > d / 2) {
+            track.entry = d / 2;
+            if (!track.playing) track.offset = track.entry;
+          }
+        });
+        p.el.src = src;
+      }
+      if (track.loadState === "loading") track.loadState = "ready";
+    } catch (cause) {
+      fail(track, cause);
+    }
+  }
 
   // iOS only lets a media element play from a frame once it has played inside a
   // tap; do that silently (its gains are zero) on the first gestures.

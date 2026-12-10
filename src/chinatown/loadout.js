@@ -59,7 +59,13 @@ export function ammoPer(id, branch = "base", level = 1) {
   return a.per[level >= 3 ? branch : "base"] ?? a.per.base;
 }
 
-export function createLoadout(G, on = {}) {
+// opts.autoload: start loading the armoury as soon as a run begins (the light mode loads it
+// later, by calling load() itself); opts.warm: draw every weapon once when it arrives.
+export function createLoadout(
+  G,
+  on = {},
+  { autoload = true, warm = true } = {},
+) {
   let armory = null;
   let ready = null; // promise of the armoury
   let active = false;
@@ -169,9 +175,10 @@ export function createLoadout(G, on = {}) {
         G.weapon.ext = driver;
         // draw every weapon once, tiny, while nothing much is going on: the first time each
         // is taken in hand must not cost a frame (the game's own two rigs included)
-        a.warmAll(Object.values(G.weapon.rigs).map((r) => r.root)).catch(
-          () => {},
-        );
+        if (warm)
+          a.warmAll(Object.values(G.weapon.rigs).map((r) => r.root)).catch(
+            () => {},
+          );
         return a;
       })
       .catch((e) => {
@@ -396,7 +403,7 @@ export function createLoadout(G, on = {}) {
       G.weapon.equip("pistol");
       untune(); // the rifle is not carried yet: it must not keep the last run's numbers
       tuneAll();
-      load();
+      if (autoload) load();
     },
     /** Leaving the run (title, the endless mode): the game's own pair, untouched numbers. */
     stop() {

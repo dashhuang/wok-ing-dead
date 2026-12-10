@@ -43,7 +43,16 @@ const PART_DAMAGE = { weak: 1, body: 1, arm: 0.6, leg: 0.7 };
 // waits before the second and third try of a model that did not arrive
 const LOAD_RETRY_MS = [800, 2500];
 
-export async function createZombies(G) {
+// opts.bodies: load only these of the four usual bodies (the light mode leaves the largest
+// file out); opts.pool: how many of each to keep ready, in place of TUNE.pool
+export async function createZombies(G, opts = {}) {
+  const CAST = opts.bodies
+    ? Object.fromEntries(
+        Object.entries(CHARACTERS).filter(([name]) =>
+          opts.bodies.includes(name),
+        ),
+      )
+    : CHARACTERS;
   const T = G.THREE;
   const V3 = T.Vector3;
   const rng = mulberry(+((G.params && G.params.eseed) || 9001));
@@ -70,7 +79,7 @@ export async function createZombies(G) {
     }
   }
   const [charFiles, clipFiles] = await Promise.all([
-    Promise.all(Object.values(CHARACTERS).map((c) => load(c.file))),
+    Promise.all(Object.values(CAST).map((c) => load(c.file))),
     Promise.all(Object.keys(CLIPS).map((n) => load(`clip_${n}.glb`))),
   ]);
 
@@ -185,8 +194,8 @@ export async function createZombies(G) {
     toShrink.clear();
     await Promise.all(jobs.map(shrink));
   }
-  Object.keys(CHARACTERS).forEach((name, i) =>
-    addTemplate(name, CHARACTERS[name], charFiles[i].scene, false),
+  Object.keys(CAST).forEach((name, i) =>
+    addTemplate(name, CAST[name], charFiles[i].scene, false),
   );
   await shrinkPending();
 
@@ -591,18 +600,27 @@ export async function createZombies(G) {
     return z;
   }
 
-  if (G.quality && G.quality.name !== "low" && !(G.params && G.params.pool))
+  if (opts.pool) TUNE.pool = { ...opts.pool };
+  else if (
+    G.quality &&
+    G.quality.name !== "low" &&
+    !(G.params && G.params.pool)
+  )
     TUNE.pool = { ...TUNE.poolLarge };
   for (const [name, count] of Object.entries(TUNE.pool))
-    for (let i = 0; i < count; i++) pool.push(createZombie(templates[name]));
+    if (CAST[name])
+      for (let i = 0; i < count; i++) pool.push(createZombie(templates[name]));
 
   // when does the swing actually land? sample the clip once and take the furthest forward reach of a hand
-  const hitTime = measureHit(pool.find((z) => z.kind === "romero"));
+  const hitTime = measureHit(
+    pool.find((z) => z.kind === "romero") ||
+      pool.find((z) => z.type === "walker"),
+  );
 
   // One rig per character waits far below the street until the first spawn, so the shader
   // pre-compile at level-ready includes the skinned materials (no hitch on the first wave).
   let warm = [];
-  for (const name of Object.keys(CHARACTERS)) {
+  for (const name of Object.keys(CAST)) {
     const z = pool.find((p) => p.kind === name);
     if (!z) continue;
     z.rig.position.set(0, -200, 0);

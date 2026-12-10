@@ -1,0 +1,626 @@
+/* The light mode's screen (src/light/hud.js). Uses the tokens of src/style.css.
+   Edges: the device's safe area or the feed's (feed.js sets --lt-feed-*), whichever is larger. */
+html[data-light] {
+  --lt-t: max(var(--sat), var(--lt-feed-top, 0px));
+  --lt-b: max(var(--sab), var(--lt-feed-bottom, 0px));
+  --lt-l: max(var(--sal), var(--lt-feed-left, 0px));
+  --lt-r: max(var(--sar), var(--lt-feed-right, 0px));
+}
+/* a game surface: no selecting, no long-press menu, no zoom, no scrolling the page */
+html[data-light],
+html[data-light] body,
+html[data-light] #app,
+html[data-light] #view {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-drag: none;
+  overscroll-behavior: none;
+}
+html[data-light] #app {
+  cursor: none;
+}
+
+.lt {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  color: var(--paper);
+  font-family: var(--f-ui);
+  text-shadow: var(--shadow);
+}
+.lt button {
+  pointer-events: auto;
+  cursor: pointer;
+  font: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ---------- top: score, wave */
+.lt-top {
+  position: absolute;
+  top: calc(var(--lt-t) + 12px);
+  left: calc(var(--lt-l) + 16px);
+  right: calc(var(--lt-r) + 16px);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.lt-score b {
+  display: block;
+  font-family: var(--f-num);
+  font-size: clamp(30px, 7.5vmin, 46px);
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  transform-origin: 0 60%;
+}
+.lt-score b.bump {
+  animation: lt-bump 0.22s var(--ease-out);
+}
+.lt-score small,
+.lt-wave span {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+  letter-spacing: var(--trk-s);
+  color: var(--paper-dim);
+}
+.lt-wave {
+  text-align: right;
+}
+.lt-wave span {
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: var(--paper);
+}
+.lt-bar {
+  display: block;
+  width: 92px;
+  height: 3px;
+  margin-left: auto;
+  background: var(--paper-faint);
+}
+.lt-bar i {
+  display: block;
+  height: 100%;
+  background: var(--cinnabar);
+  transform-origin: 100% 50%;
+  transition: transform 0.25s;
+}
+
+/* ---------- the run of kills */
+.lt-combo {
+  position: absolute;
+  top: calc(var(--lt-t) + 70px);
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.lt-combo.on {
+  opacity: 1;
+}
+.lt-combo b {
+  font-family: var(--f-display);
+  font-size: clamp(20px, 5.4vmin, 30px);
+  font-weight: 700;
+  letter-spacing: var(--trk-xs);
+}
+.lt-combo small {
+  margin-left: 8px;
+  font-family: var(--f-num);
+  font-size: clamp(18px, 4.6vmin, 26px);
+  color: var(--brass);
+}
+.lt-combo.hot b,
+.lt-combo.hot small {
+  color: var(--cinnabar-hot);
+}
+.lt-combo.pop {
+  animation: lt-pop 0.25s var(--ease-out);
+}
+
+/* ---------- banner: wave, cleared */
+.lt-banner {
+  position: absolute;
+  top: 30%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: var(--f-display);
+  font-size: clamp(30px, 8.5vmin, 58px);
+  font-weight: 700;
+  letter-spacing: var(--trk-s);
+  opacity: 0;
+  pointer-events: none;
+}
+.lt-banner.on {
+  animation: lt-banner 1.6s var(--ease-out) forwards;
+}
+.lt-banner.clear {
+  color: var(--jade);
+}
+
+/* ---------- hint before the first kill */
+.lt-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--lt-b) + 92px);
+  transform: translateX(-50%);
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: var(--glass);
+  font-size: 14px;
+  letter-spacing: var(--trk-xs);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.lt-hint.on {
+  opacity: 1;
+  animation: lt-breathe 1.8s ease-in-out infinite;
+}
+
+/* ---------- bottom: weapons, health, rounds */
+.lt-bottom {
+  position: absolute;
+  left: calc(var(--lt-l) + 16px);
+  right: calc(var(--lt-r) + 16px);
+  bottom: calc(var(--lt-b) + 14px);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "arms ammo" "hp hp";
+  align-items: end;
+  row-gap: 8px;
+}
+.lt-arms {
+  grid-area: arms;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lt-arm {
+  padding: 7px 11px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--glass);
+  color: var(--paper-dim);
+  font-size: 13px;
+  line-height: 1;
+}
+.lt-arm.on {
+  border-color: var(--paper);
+  color: var(--paper);
+}
+.lt-ammo {
+  grid-area: ammo;
+  font-family: var(--f-num);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.lt-ammo.reloading {
+  color: var(--paper-mute);
+}
+.lt-hp {
+  grid-area: hp;
+  height: 5px;
+  background: var(--paper-faint);
+  overflow: hidden;
+}
+.lt-hp i {
+  display: block;
+  height: 100%;
+  background: var(--paper);
+  transform-origin: 0 50%;
+  transition: transform 0.2s;
+}
+.lt-hp.low i {
+  background: var(--cinnabar-hot);
+  animation: lt-breathe 0.8s ease-in-out infinite;
+}
+
+/* ---------- reticle under the finger */
+.lt-reticle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.lt-reticle.on {
+  opacity: 1;
+}
+.lt-reticle i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+}
+.lt-ring {
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+  border: 2px solid rgba(241, 235, 224, 0.85);
+  border-radius: 50%;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.6);
+  transition: transform 0.08s;
+}
+.lt-reticle.firing .lt-ring {
+  transform: scale(0.82);
+}
+.lt-dot {
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 50%;
+  background: var(--paper);
+}
+.lt-x {
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  opacity: 0;
+  background:
+    linear-gradient(
+      45deg,
+      transparent 46%,
+      currentColor 46%,
+      currentColor 54%,
+      transparent 54%
+    ),
+    linear-gradient(
+      -45deg,
+      transparent 46%,
+      currentColor 46%,
+      currentColor 54%,
+      transparent 54%
+    );
+  -webkit-mask: radial-gradient(circle, transparent 5px, #000 6px);
+  mask: radial-gradient(circle, transparent 5px, #000 6px);
+  color: var(--paper);
+}
+.lt-reticle.hit-body .lt-x {
+  animation: lt-hit 0.16s ease-out;
+}
+.lt-reticle.hit-head .lt-x {
+  color: var(--cinnabar-hot);
+  animation: lt-hit 0.2s ease-out;
+}
+.lt-reticle.hit-head .lt-ring {
+  border-color: var(--cinnabar-hot);
+}
+.lt-reticle.hit-kill .lt-x {
+  color: var(--cinnabar-hot);
+  animation: lt-kill 0.32s ease-out;
+}
+
+/* ---------- points off the dead */
+.lt-floats {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.lt-float {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-family: var(--f-num);
+  font-size: clamp(17px, 4.4vmin, 24px);
+  font-weight: 700;
+  white-space: nowrap;
+  animation: lt-rise 1.05s var(--ease-out) forwards;
+}
+.lt-float.head {
+  color: var(--cinnabar-hot);
+  font-size: clamp(20px, 5.2vmin, 30px);
+}
+.lt-float.big {
+  color: var(--brass);
+  font-size: clamp(22px, 5.6vmin, 32px);
+}
+
+/* ---------- hurt */
+.lt-hurt {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  box-shadow: inset 0 0 18vmin rgba(200, 30, 18, 0.75);
+}
+.lt-hurt.on {
+  animation: lt-flash 0.5s ease-out;
+}
+
+/* ---------- sheets: picks, the bill, paused */
+.lt-sheet {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--lt-t) + 16px) calc(var(--lt-r) + 16px)
+    calc(var(--lt-b) + 16px) calc(var(--lt-l) + 16px);
+  background: rgba(7, 8, 10, 0.5);
+  pointer-events: auto;
+  cursor: default;
+  text-shadow: none;
+}
+.lt-sheet[hidden] {
+  display: none;
+}
+.lt-sheet.in {
+  animation: lt-in 0.28s var(--ease-out);
+}
+.lt-card-head {
+  margin-bottom: 14px;
+  text-align: center;
+  text-shadow: var(--shadow);
+}
+.lt-card-head b {
+  display: block;
+  font-family: var(--f-display);
+  font-size: clamp(26px, 7vmin, 40px);
+}
+.lt-card-head small {
+  font-size: 13px;
+  color: var(--paper-dim);
+  letter-spacing: var(--trk-s);
+}
+.lt-cards {
+  display: flex;
+  gap: 12px;
+  width: min(100%, 680px);
+}
+.lt-card {
+  flex: 1;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto 1fr;
+  column-gap: 12px;
+  align-items: start;
+  padding: 16px 14px;
+  border: none;
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  transition: transform 0.12s;
+}
+.lt-card:active {
+  transform: scale(0.97);
+}
+.lt-glyph {
+  grid-row: span 2;
+  font-style: normal;
+  font-family: var(--f-display);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--cinnabar-deep);
+}
+.lt-card.weapon .lt-glyph {
+  color: var(--cinnabar);
+}
+.lt-card b {
+  font-size: 17px;
+  line-height: 1.25;
+}
+.lt-card small {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: rgba(7, 8, 10, 0.66);
+}
+.lt-card.weapon {
+  outline: 2px solid var(--cinnabar);
+  outline-offset: -2px;
+}
+.lt-bill {
+  width: min(100%, 360px);
+  padding: 22px 22px 20px;
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+.lt-kicker {
+  display: block;
+  font-size: 12px;
+  letter-spacing: var(--trk-m);
+  color: var(--cinnabar-deep);
+}
+.lt-title {
+  display: block;
+  margin: 4px 0 12px;
+  font-family: var(--f-display);
+  font-size: 40px;
+  line-height: 1.1;
+}
+.lt-total {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px dashed rgba(7, 8, 10, 0.3);
+  border-bottom: 1px dashed rgba(7, 8, 10, 0.3);
+}
+.lt-total small {
+  font-size: 13px;
+  color: rgba(7, 8, 10, 0.6);
+}
+.lt-total b {
+  font-family: var(--f-num);
+  font-size: 34px;
+}
+.lt-total i {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 12px;
+  color: var(--paper);
+  background: var(--cinnabar);
+  padding: 3px 8px;
+  border-radius: 2px;
+}
+.lt-bill dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 12px;
+  margin: 12px 0 18px;
+  font-size: 14px;
+}
+.lt-bill dt {
+  color: rgba(7, 8, 10, 0.62);
+}
+.lt-bill dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.lt-go {
+  display: block;
+  width: 100%;
+  padding: 14px 18px;
+  border: none;
+  border-radius: 3px;
+  background: var(--cinnabar);
+  color: var(--paper);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: var(--trk-s);
+}
+.lt-pause .lt-go {
+  width: auto;
+  min-width: 200px;
+}
+
+/* portrait and narrow: the picks stack */
+@media (max-aspect-ratio: 1/1), (max-width: 560px) {
+  .lt-cards {
+    flex-direction: column;
+    width: min(100%, 400px);
+  }
+  .lt-card {
+    padding: 14px;
+  }
+}
+/* landscape: the picks stand side by side, glyph on top */
+@media (min-aspect-ratio: 1/1) and (min-width: 561px) {
+  .lt-card {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto 1fr;
+    row-gap: 8px;
+    padding: 18px 16px 20px;
+  }
+  .lt-glyph {
+    grid-row: auto;
+    font-size: 44px;
+  }
+}
+
+@keyframes lt-bump {
+  0% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes lt-pop {
+  0% {
+    transform: translateX(-50%) scale(1.3);
+  }
+  100% {
+    transform: translateX(-50%) scale(1);
+  }
+}
+@keyframes lt-banner {
+  0% {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes lt-breathe {
+  50% {
+    opacity: 0.55;
+  }
+}
+@keyframes lt-hit {
+  0% {
+    opacity: 1;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.1);
+  }
+}
+@keyframes lt-kill {
+  0% {
+    opacity: 1;
+    transform: scale(0.7) rotate(0deg);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1.5) rotate(8deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.7) rotate(8deg);
+  }
+}
+@keyframes lt-rise {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -30%) scale(0.7);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(-50%, -60%) scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -190%) scale(1);
+  }
+}
+@keyframes lt-flash {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes lt-in {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lt *,
+  .lt {
+    animation-duration: 0.01s !important;
+  }
+}
