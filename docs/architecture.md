@@ -378,6 +378,11 @@ LK-9 和 LK-4、命中体积、夜街的曝光和特效亮度都是真的，没�
   形态的武器拿在手上；`__G.run.state` 是当前局的全部状态，`__G.run.loadout` 是武器和弹药，`__G.run.armory.debug.warmLog`
   是预热画过的武器。`/?unlock=all` 解锁全部武器。
 - `/?range=1`：靶场，见上文「试验场和本体共用的规则」和「唐人街模块」里的 `range.js`。调武器、调料、状态、僵尸数值都在这里做。
+- `/?mode=light`：轻游戏版（站着不动点哪打哪、一波波来，给 XD Games 信息流）。代码全在 `src/light/`：`rules.js` 是站位、波次、得分、
+  加成的纯数据；`input.js` 替换原版输入（点按 / 按住拖动，不锁指针）；`index.js` 是它自己的游戏状态机（替换 `pT`，开火时把相机转向瞄准点）；
+  `hud.js` / `light.css` 是它的界面；`feed.js` 是在 iframe 里时的 XD 协议。`game.js` 只在 `cL` 里按 `mode=light` 换掉输入、HUD、
+  游戏状态机和画质档，`createZombies` / `createLoadout` / `createMusic` 多了可选参数（只加载几种身体、武器库晚点加载、音乐等第一次点按再下）。
+  `__G.lightGame` 是它的游戏对象：`light` 是当前局的状态，`post` 是站位，`snapshot()` 是发给信息流的那份。
 - `/gallery/`：陈列馆，就是 `arsenal/` 的展柜（只有展柜，没有测试台）。`vite.config.js` 里的插件在每次构建站点时调
   `arsenal/scripts/showcase.mjs` 把它做成一个自带全部代码的页面放进 `dist/gallery/`，所以它跟游戏一起部署、不会差一个版本；
   开发服务器上 `/gallery/` 会转到试验场自己的服务器（`npm run arsenal`，5311 端口）并用 `?home=` 告诉它游戏在哪。

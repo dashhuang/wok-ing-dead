@@ -59568,6 +59568,8 @@ void main() {
     }
     let Bt = (t ? rE : createMusic)({
       game: n,
+      // the light mode fetches its music on the first tap (chinatown/music.js)
+      lazy: !!(n.params && n.params.mode === "light"),
       ctx: e,
       out: z.music,
       bufs: r,
@@ -78542,6 +78544,14 @@ uniform float uArmWet; uniform float uArmRain; uniform float uArmTime; varying v
     e && ((n.noaudio = "1"), (n.autostart = "1"));
     // the firing range (src/chinatown/range.js) is the set meal, entered without the title
     n.range && ((n.autostart = "1"), delete n.mode);
+    // the light mode (src/light/): a fixed post at the stall, tap or click to shoot. It brings
+    // its own input, game and HUD; the title, the menus, the set meal and the full HUD are not built.
+    let light = null;
+    if (n.mode === "light" && !n.bench) {
+      light = await import("./light/index.js");
+      light.prepare();
+      n.autostart = "1";
+    }
     globalThis.__SALTLINE_THREE__ = ut;
     CT.apply(n);
     let t = {
@@ -78553,7 +78563,11 @@ uniform float uArmWet; uniform float uArmRain; uniform float uArmTime; varying v
       time: { t: 0, dt: 0, frame: 0, real: 0, scale: 1 },
       // the address, then the saved setting (see bootguard.js), then what suits the device
       quality: UM(
-        n.q || (n.shot ? "test" : "") || presetToBoot(iL(), cc, isHandheld()),
+        n.q ||
+          (n.shot ? "test" : "") ||
+          (light
+            ? light.bootQuality(isHandheld())
+            : presetToBoot(iL(), cc, isHandheld())),
       ),
       util: { mergeStatic: ig },
     };
@@ -78605,7 +78619,7 @@ uniform float uArmWet; uniform float uArmRain; uniform float uArmTime; varying v
       await r("mats", "materials", () => lv(t)),
       (t.physics = v_(t)),
       (t.props = fv(t)),
-      (t.input = i ? fL() : gE(t)),
+      (t.input = i ? fL() : light ? light.createInput(t) : gE(t)),
       i)
     ) {
       let p = ns(new w0(80, 80).rotateX(-Math.PI / 2), t.mats.get("concrete"), {
@@ -78699,14 +78713,20 @@ uniform float uArmWet; uniform float uArmRain; uniform float uArmTime; varying v
         await r(
           "enemies",
           "enemies",
-          async () => (await import("./chinatown/zombies.js")).createZombies(t),
+          async () =>
+            (await import("./chinatown/zombies.js")).createZombies(
+              t,
+              light ? light.zombieOptions() : undefined,
+            ),
           !0,
         ),
-        await r("hud", "hud", () => sT(t)),
-        (t.game = pT(t)));
-      try {
-        t.telemetry = createTelemetry(t);
-      } catch {}
+        await r("hud", "hud", () => (light ? Sr.hud() : sT(t))),
+        (t.game = light ? light.createGame(t) : pT(t)));
+      // (the light mode keeps no play log: the log is for balancing the full game)
+      if (!light)
+        try {
+          t.telemetry = createTelemetry(t);
+        } catch {}
     }
     await fa(L10N.t("boot.light"), 0.92);
     // phones: the static street merged into a handful of draws (chinatown/phonebatch.js)

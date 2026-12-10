@@ -115,6 +115,7 @@ npm run build:single  # 生成单文件 dist-single/wok-ing-dead.html（约 35 M
 | `src/chinatown/pickups.js` | 弹药包、红包、武器箱和补给箱指示灯的模型 |
 | `src/chinatown/supplies.js` | 补给箱的位置：金龙街十二处（烘进街景） |
 | `src/chinatown/audio.js` | 僵尸语音、城市环境声、警报器、命中确认与套餐里的拾取和小票声；把试验场的武器声音并进游戏的声音表 |
+| `src/light/` | 轻游戏版（`/?mode=light`）：站位、波次和加成的数值（`rules.js`）、点按 / 拖动输入、它自己的游戏状态机、界面，以及嵌在 XD Games 信息流里时的消息协议（`feed.js`） |
 | `src/engine/three.js` | 把内嵌的 Three.js 以 `three` 的名字导出，供官方加载器使用 |
 | `src/settings.js` | 设置存储 |
 | `src/bootguard.js` | 开机时用保存的画质；手机上因画质过高被浏览器杀掉页面后，下次自动退回自动档 |
@@ -143,6 +144,8 @@ Dash 定下的方向见 [决定与偏好](docs/decisions.md)，各功能的进�
 - `window.__G.run`：套餐关卡。`state` 是当前局的状态，`tune` 是全部数值，`loadout` 是武器和弹药；`debug.addXp(n)`、
   `debug.setTime(秒)`、`debug.envelope()`、`debug.pack("heavy")`、`debug.give("flamer")`、`debug.set("shotgun", 5, "b")`
   用来直接造出升级、关底、红包、弹药包、新武器，以及指定等级和形态的武器。`/?pool=1` 在电脑上也用手机的 30 只僵尸池。
+- `/?mode=light`：**轻游戏版**（给 XD Games 信息流）：站在炒锅摊前不动，点按开枪、按住拖动连射，一波波打，波间三选一。代码在 `src/light/`，
+  见 [架构](docs/architecture.md)「验证入口」和 [现状](docs/status.md)。
 - `/gallery/`：**陈列馆**，`arsenal/` 的展柜：看十二把武器的模型、双手、升级卡。构建站点时自动生成（`dist/gallery/`），
   首页顶栏有入口；开发服务器上这个地址会转到试验场（先 `npm run arsenal`）。
 - `/?range=1`：**靶场**（首页顶栏也有入口）。就是套餐本身，只是关掉了时间线，换成左边一块面板手动摆（`src/chinatown/range.js`）：
